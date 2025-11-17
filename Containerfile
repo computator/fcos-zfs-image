@@ -18,7 +18,7 @@ RUN set -eux; \
 	rpm -i --nodeps \
 		/tmp/zfs-dkms*.rpm \
 		/tmp/systemd*.rpm
-ARG BUILD_JOBS=
+ARG BUILD_JOBS=''
 RUN set -eux; \
 	cd /usr/src/zfs-$(rpm -q zfs-dkms --queryformat '%{VERSION}'); \
 	./configure --with-config=kernel --with-linux{,-obj}=/usr/src/kernels/$(cat /kver.txt); \
