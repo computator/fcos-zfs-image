@@ -1,8 +1,10 @@
-FROM quay.io/fedora/fedora-coreos:stable AS fcos-query
+ARG FCOS_IMG=quay.io/fedora/fedora-coreos:stable
+
+FROM ${FCOS_IMG} AS fcos-query
 
 RUN rpm -q kernel --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}' > /kver.txt
 
-# podman run --rm -i --pull=always quay.io/fedora/fedora-coreos:stable sh -c '. /etc/os-release && echo $VERSION_ID'
+# podman run --rm -i --pull=always ${FCOS_IMG} sh -c '. /etc/os-release && echo $VERSION_ID'
 ARG MAJOR_VER
 FROM registry.fedoraproject.org/fedora:${MAJOR_VER} AS build
 COPY --from=fcos-query /kver.txt /kver.txt
@@ -27,7 +29,7 @@ RUN set -eux; \
 	mkdir /rpms; \
 	mv *.rpm /rpms/
 
-FROM quay.io/fedora/fedora-coreos:stable
+FROM ${FCOS_IMG}
 
 LABEL org.opencontainers.image.source=https://github.com/computator/fcos-zfs-image
 
