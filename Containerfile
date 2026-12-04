@@ -1,11 +1,11 @@
 ARG FCOS_IMG=quay.io/fedora/fedora-coreos:stable
+# podman run --rm -i --pull=always ${FCOS_IMG} sh -c '. /etc/os-release && echo $VERSION_ID'
+ARG MAJOR_VER
 
 FROM ${FCOS_IMG} AS fcos-query
 
 RUN rpm -q kernel --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}' > /kver.txt
 
-# podman run --rm -i --pull=always ${FCOS_IMG} sh -c '. /etc/os-release && echo $VERSION_ID'
-ARG MAJOR_VER
 FROM registry.fedoraproject.org/fedora:${MAJOR_VER} AS build
 COPY --from=fcos-query /kver.txt /kver.txt
 RUN set -eux; \
