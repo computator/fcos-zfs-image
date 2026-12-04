@@ -55,7 +55,7 @@ jobs:
                 --pull=always
                 -i
                 quay.io/fedora/fedora-coreos:stable
-                sh -c '. /etc/os-release && echo $VERSION_ID'
+                sh -c '. /etc/os-release && echo $VERSION_ID | tee /dev/stderr'
             )
           -t ${{ env.IMAGE }}
           .
