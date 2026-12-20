@@ -32,14 +32,16 @@ FROM ${FCOS_IMG}
 LABEL org.opencontainers.image.source=https://github.com/computator/fcos-zfs-image
 
 COPY --from=build /rpms/*.rpm /tmp/
-RUN set -eux; \
-	rpm-ostree install /tmp/*.rpm; \
+RUN --mount=type=tmpfs,destination=/run \
+	set -eux; \
+	dnf install --refresh -y /tmp/*.rpm; \
 	depmod -a $(rpm -q kernel --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}'); \
 	echo zfs > /etc/modules-load.d/zfs.conf; \
-	ostree container commit
+	rm -rf /tmp/* /var/cache /var/lib/dnf /var/lib/pcp /var/log; \
+	bootc container lint
 
 COPY fcos-zfs-autoupdate.* /usr/lib/systemd/system/
 RUN set -eux; \
 	systemctl mask zincati; \
 	systemctl enable fcos-zfs-autoupdate.timer; \
-	ostree container commit
+	bootc container lint
