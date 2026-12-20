@@ -9,6 +9,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     env:
       REGISTRY: ghcr.io
       IMAGE: ghcr.io/${{ github.repository_owner }}/fcos-zfs
@@ -18,7 +21,7 @@ jobs:
       BUILDAH_FORMAT: docker
     steps:
       - id: restore-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           # we can't precalculate the hash for a key so
           # set an invalid key and fall back to the most recent cache
@@ -31,6 +34,7 @@ jobs:
         if: steps.restore-cache.outputs.cache-matched-key != ''
         continue-on-error: true
         run: |
+          ls -lh "${IMGCACHE_PATH:?}" || true
           podman load -i "${IMGCACHE_PATH:?}" \
             || echo "::warning::Failure while importing images from cache"
           echo
@@ -43,7 +47,7 @@ jobs:
           PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: printenv PASSWORD | podman login -v ${{ env.REGISTRY }} -u "$USERNAME" --password-stdin
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # TODO: switch to --pull=newer once supported https://github.com/containers/podman/issues/22845
       - run:
@@ -99,9 +103,18 @@ jobs:
             | tee /dev/stderr \
             | xargs podman save -m -o "${IMGCACHE_PATH:?}" \
             || echo "::error::Failure while exporting images to cache"
+          printf 'cachefile-hash=%s\n' "$(sha256sum "${IMGCACHE_PATH:?}" | awk '{ print $1 }')" | tee -a "$GITHUB_OUTPUT"
+          ls -lh "${IMGCACHE_PATH:?}" || true
 
-      - uses: actions/cache/save@v4
-        if: steps.export-cache.outcome == 'success' && !steps.export-cache.outputs.export-skipped && !endsWith(steps.restore-cache.outputs.cache-matched-key, hashFiles(env.IMGCACHE_PATH))
+      - uses: actions/cache/save@v6
+        if: >
+          steps.export-cache.outcome == 'success'
+          && !steps.export-cache.outputs.export-skipped
+          && (
+            !steps.restore-cache.outputs.cache-matched-key
+            || !endsWith(steps.restore-cache.outputs.cache-matched-key, steps.export-cache.outputs.cachefile-hash)
+          )
+        continue-on-error: true
         with:
-          key: image-cache-${{ hashFiles(env.IMGCACHE_PATH) }}
+          key: image-cache-${{ steps.export-cache.outputs.cachefile-hash }}
           path: ${{ env.IMGCACHE_PATH }}
